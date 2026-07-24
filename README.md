@@ -92,3 +92,15 @@ git branch -M main
 git remote add origin <your-public-github-repo-url>
 git push -u origin main
 ```
+
+---
+
+## 🔒 Security & Production Trade-offs
+
+For a 3-4 hour mini-assignment scope, a full authentication/authorization library (such as `NextAuth.js` or `Clerk`) was **intentionally omitted** to focus on the core requirements of user interface aesthetics, data validation, database schemas, and state management. 
+
+In a production-ready system:
+- **Admin Authentication**: Access to `/admin` and the `/api/leads` queries/patches would be protected using Next.js Middleware checking a secure session cookie or JSON Web Token (JWT).
+- **Access Control**: Users would be assigned roles (e.g., `Viewer`, `Operator`, `Admin`) to restrict who can change pipeline statuses.
+- **CSRF Protection**: All form submissions and state toggles would be protected against Cross-Site Request Forgery.
+
