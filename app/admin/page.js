@@ -1,15 +1,31 @@
 'use client';
 
 import { useState, useEffect } from 'react';
+import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import styles from '../admin.module.css';
 
 export default function AdminDashboard() {
+  const router = useRouter();
   const [leads, setLeads] = useState([]);
+  const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState('');
   const [error, setError] = useState('');
   const [updatingId, setUpdatingId] = useState(null);
+
+  // Fetch current logged-in user profile
+  const fetchUserProfile = async () => {
+    try {
+      const res = await fetch('/api/auth/me');
+      if (res.ok) {
+        const data = await res.json();
+        setUser(data.user);
+      }
+    } catch (err) {
+      console.error('Failed to fetch user profile:', err);
+    }
+  };
 
   // Fetch leads from database
   const fetchLeads = async (query = '') => {
@@ -19,6 +35,10 @@ export default function AdminDashboard() {
       const data = await res.json();
       
       if (!res.ok) {
+        if (res.status === 401) {
+          router.push('/admin/login');
+          return;
+        }
         throw new Error(data.error || 'Failed to fetch leads');
       }
       
@@ -32,8 +52,9 @@ export default function AdminDashboard() {
     }
   };
 
-  // Fetch leads on initial load
+  // Fetch data on mount
   useEffect(() => {
+    fetchUserProfile();
     fetchLeads();
   }, []);
 
@@ -59,10 +80,14 @@ export default function AdminDashboard() {
       const data = await res.json();
 
       if (!res.ok) {
+        if (res.status === 401) {
+          router.push('/admin/login');
+          return;
+        }
         throw new Error(data.error || 'Failed to update status');
       }
 
-      // Update local state state to reflect status change
+      // Update local state to reflect status change
       setLeads((prevLeads) =>
         prevLeads.map((lead) =>
           lead._id === leadId ? { ...lead, status: newStatus } : lead
@@ -73,6 +98,17 @@ export default function AdminDashboard() {
       alert(err.message || 'Failed to update lead status');
     } finally {
       setUpdatingId(null);
+    }
+  };
+
+  // Handle Logout
+  const handleLogout = async () => {
+    try {
+      await fetch('/api/auth/logout', { method: 'POST' });
+      router.push('/admin/login');
+      router.refresh();
+    } catch (err) {
+      console.error('Logout error:', err);
     }
   };
 
@@ -115,11 +151,23 @@ export default function AdminDashboard() {
       <header className={styles.header}>
         <div className={styles.titleArea}>
           <h1>LeadDesk Admin</h1>
-          <p>Track, manage, and toggle status of captured inquiries</p>
+          <p>
+            Track, manage, and toggle status of captured inquiries
+            {user && <span style={{ color: '#a5b4fc', marginLeft: '12px' }}>• Authenticated as <strong>{user.email}</strong></span>}
+          </p>
         </div>
-        <Link href="/" className={styles.backLink}>
-          ← View Public Form
-        </Link>
+        <div style={{ display: 'flex', gap: '12px', alignItems: 'center' }}>
+          <Link href="/" className={styles.backLink}>
+            ← Public View
+          </Link>
+          <button
+            onClick={handleLogout}
+            className={styles.backLink}
+            style={{ background: 'rgba(239, 68, 68, 0.15)', borderColor: 'rgba(239, 68, 68, 0.3)', color: '#f87171', cursor: 'pointer' }}
+          >
+            🔒 Sign Out
+          </button>
+        </div>
       </header>
 
       {/* Metrics Row */}

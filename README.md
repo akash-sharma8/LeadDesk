@@ -1,106 +1,135 @@
-# LeadDesk Mini
+# LeadDesk Mini - Task A & B Completed
 
-A premium, modern, and responsive full-stack lead-capture application featuring a public landing page and a live pipeline management dashboard.
+A client-ready, secure, and modern full-stack lead-capture application featuring a public landing page, database-backed authentication, and a real-time admin management dashboard.
 
-Built using **Next.js (App Router)**, **MongoDB (Mongoose)**, and styled entirely with **Vanilla CSS** modules for maximum design control, responsiveness, and premium obsidian-purple glassmorphic visuals.
-
-## 🚀 Key Features
-1. **Public Landing Page (`/`)**: 
-   - A highly engaging design with ambient glows, typography, and hover micro-animations.
-   - Interactive Lead Capture Form: Name, Email, Budget Range, and Message.
-   - **Real-Time Client-side Validation**: Instant feedback on blur and focus actions.
-   - **Server-side Validation**: Fallback validation mapping directly to input borders to catch invalid submissions.
-2. **MongoDB Data Store**:
-   - Dockerized local database setup.
-   - Schema validation with structured constraints.
-3. **Admin Panel (`/admin`)**:
-   - A modern pipeline tracking interface.
-   - Summary statistics cards: Total, New, Contacted, and Closed leads.
-   - **Database-Level Search**: Instant live matching across Name and Email fields.
-   - **Status Toggle**: Seamless dropdown pills updating database records in real-time.
+Built with **Next.js 14 (App Router)**, **MongoDB (Mongoose)**, **bcryptjs**, **jose JWT**, and styled with **Vanilla CSS** modules.
 
 ---
 
-## 🛠️ Tech Stack & Setup
-- **Framework**: Next.js 14.2.5 (App Router, JavaScript)
-- **Database**: MongoDB via Mongoose
-- **Infra**: Docker Compose
-- **Package Manager**: NPM
+## 🔑 Default Admin Credentials
 
-### Prerequisites
-Make sure you have [Node.js](https://nodejs.org/) and [Docker Desktop](https://www.docker.com/) installed.
+When the app connects to the database for the first time, it automatically seeds default admin credentials:
 
-### Installation & Launch
+- **Login URL**: `http://localhost:3000/admin/login` (or `/admin`, which auto-redirects unauthenticated users)
+- **Email**: `admin@leaddesk.com`
+- **Password**: `AdminPassword123!`
 
-1. **Clone & Access Folder**:
-   ```bash
-   cd C:\Users\HP\todo\LeadDesk
-   ```
+---
 
-2. **Spin up local MongoDB in Docker**:
+## 🗄️ Data Model Architecture
+
+The database consists of two Mongoose models:
+
+### 1. `Lead` Model ([models/Lead.js](file:///C:/Users/HP/todo/LeadDesk/models/Lead.js))
+Stores lead inquiries captured from the public landing page:
+- `name` (String, required, 2–100 chars): Full name of the client.
+- `email` (String, required, lowercase, regex validated): Email address.
+- `budgetRange` (String, required, Enum): One of `< $5k`, `$5k - $10k`, `$10k - $20k`, `$20k+`.
+- `message` (String, required, 10–2000 chars): Requirements text.
+- `status` (String, default: `New`, Enum): `New`, `Contacted`, or `Closed`.
+- `createdAt` / `updatedAt` (Timestamps).
+
+### 2. `User` Model ([models/User.js](file:///C:/Users/HP/todo/LeadDesk/models/User.js))
+Stores administrator credentials securely:
+- `name` (String, required): Admin's display name.
+- `email` (String, required, unique, lowercase): Admin's email address.
+- `password` (String, required): Hashed using `bcryptjs` (salt factor 10) in a Mongoose `pre('save')` hook. Includes an instance method `comparePassword(candidatePassword)`.
+- `role` (String, default: `admin`).
+
+---
+
+## 🔒 Authentication & Security Architecture
+
+LeadDesk Mini uses a production-grade session strategy designed for Next.js App Router and Edge Middleware:
+
+```
+[ Unauthenticated Request ] ---> [ Next.js Middleware (middleware.js) ]
+                                          |
+                        +-----------------+-----------------+
+                        |                                   |
+                Protected Route?                     Public Route? 
+            (/admin/*, GET /api/leads)               (/, POST /api/leads, /admin/login)
+                        |                                   |
+           Has valid httpOnly JWT Cookie?                  ALLOW
+             (leaddesk_token via jose)
+            /                         \
+         YES                           NO
+          |                             |
+        ALLOW               Redirect /admin -> /admin/login
+                            Reject API -> 401 Unauthorized
+```
+
+### Security Highlights:
+1. **No Plaintext Passwords**: All passwords are salted and hashed using `bcryptjs`.
+2. **`httpOnly` Cookies**: JWT tokens are signed via `jose` and stored in `httpOnly`, `SameSite=Lax` cookies named `leaddesk_token`, preventing XSS token theft.
+3. **Edge Middleware Protection ([middleware.js](file:///C:/Users/HP/todo/LeadDesk/middleware.js))**:
+   - Intercepts requests to `/admin` and `/api/leads*`.
+   - Allows public lead submissions (`POST /api/leads`).
+   - Redirects unauthenticated page views to `/admin/login`.
+   - Returns 401 Unauthorized for unauthenticated API access.
+4. **Session Control**: Logout endpoint (`/api/auth/logout`) immediately clears the `httpOnly` cookie.
+
+---
+
+## 🛠️ Quick Start & Running Locally
+
+1. **Spin up local MongoDB in Docker**:
    ```bash
    docker compose up -d
    ```
 
-3. **Install Dependencies**:
+2. **Install Dependencies**:
    ```bash
    npm install
    ```
 
-4. **Run Development Server**:
+3. **Run Development Server**:
    ```bash
    npm run dev
    ```
-   Open [http://localhost:3000](http://localhost:3000) for the public landing page and [http://localhost:3000/admin](http://localhost:3000/admin) for the admin dashboard.
+
+4. **Access URLs**:
+   - **Public Landing Page**: [http://localhost:3000](http://localhost:3000)
+   - **Admin Login**: [http://localhost:3000/admin/login](http://localhost:3000/admin/login)
+   - **Admin Dashboard**: [http://localhost:3000/admin](http://localhost:3000/admin)
 
 ---
 
-## 🧪 Verification & Testing
+## 🧪 Verification Test Suite
 
-This project includes two automated verification scripts to ensure complete backend and integration correctness:
+The repository includes three automated test scripts:
 
-1. **Database Integration Test**:
+1. **Authentication & Middleware Test**:
    ```bash
-   node verify.js
+   node verify_auth.js
    ```
-   *Connects to MongoDB container, inserts a verification record, validates schema integrity, toggles status, and cleans up.*
+   *Verifies auto-seeding, 401 unauthorized blocks on protected routes, bcrypt password rejection, valid JWT cookie issuing, cookie-authenticated queries, and logout clearing.*
 
-2. **HTTP API Integration Test**:
+2. **API & Validation Test**:
    ```bash
    node verify_api.js
    ```
-   *Executes HTTP client validation tests. Validates that server-side validation blocks invalid payloads (returns 400), inserts valid leads (returns 201), queries search matching, patches status toggles, and verifies persistence.*
+   *Verifies server-side validation error mapping (400), valid lead creation (201), database regex search (200), and status patching (200).*
+
+3. **Database Integration Test**:
+   ```bash
+   node verify.js
+   ```
+   *Tests raw MongoDB Mongoose driver operations.*
 
 ---
 
-## 📦 Publishing to GitHub
+## ☁️ Free-Tier Cloud Deployment Guide
 
-To deliver this task as a public repository, run the following commands in the directory:
+### Step 1: Set up MongoDB Atlas
+1. Create a free cluster at [MongoDB Atlas](https://www.mongodb.com/cloud/atlas).
+2. Create a Database User and set Network Access to `0.0.0.0/0` (allow Vercel serverless functions).
+3. Copy your Connection String (e.g. `mongodb+srv://admin_user:password@cluster.mongodb.net/leaddesk_mini?retryWrites=true&w=majority`).
 
-```bash
-# Initialize git repository
-git init
-
-# Add all files
-git add .
-
-# Create initial commit
-git commit -m "Initial commit: LeadDesk Mini full stack capture app"
-
-# Create a public repository on github.com, then run:
-git branch -M main
-git remote add origin <your-public-github-repo-url>
-git push -u origin main
-```
-
----
-
-## 🔒 Security & Production Trade-offs
-
-For a 3-4 hour mini-assignment scope, a full authentication/authorization library (such as `NextAuth.js` or `Clerk`) was **intentionally omitted** to focus on the core requirements of user interface aesthetics, data validation, database schemas, and state management. 
-
-In a production-ready system:
-- **Admin Authentication**: Access to `/admin` and the `/api/leads` queries/patches would be protected using Next.js Middleware checking a secure session cookie or JSON Web Token (JWT).
-- **Access Control**: Users would be assigned roles (e.g., `Viewer`, `Operator`, `Admin`) to restrict who can change pipeline statuses.
-- **CSRF Protection**: All form submissions and state toggles would be protected against Cross-Site Request Forgery.
-
+### Step 2: Deploy to Vercel
+1. Push this repository to GitHub.
+2. Import the repository in [Vercel](https://vercel.com).
+3. Add Environment Variable:
+   - `MONGODB_URI`: `<Your MongoDB Atlas Connection String>`
+   - `JWT_SECRET`: `<A Random Super Secret String>`
+4. Click **Deploy**.
