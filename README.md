@@ -25,10 +25,10 @@ Built using **Next.js (App Router)**, **MongoDB (Mongoose)**, and styled entirel
 - **Framework**: Next.js 14.2.5 (App Router, JavaScript)
 - **Database**: MongoDB via Mongoose
 - **Infra**: Docker Compose
-- **Package Manager**: Yarn
+- **Package Manager**: NPM
 
 ### Prerequisites
-Make sure you have [Node.js](https://nodejs.org/), [Docker Desktop](https://www.docker.com/), and [Yarn](https://classic.yarnpkg.com/lang/en/) installed.
+Make sure you have [Node.js](https://nodejs.org/) and [Docker Desktop](https://www.docker.com/) installed.
 
 ### Installation & Launch
 
@@ -44,12 +44,12 @@ Make sure you have [Node.js](https://nodejs.org/), [Docker Desktop](https://www.
 
 3. **Install Dependencies**:
    ```bash
-   yarn install
+   npm install
    ```
 
 4. **Run Development Server**:
    ```bash
-   yarn dev
+   npm run dev
    ```
    Open [http://localhost:3000](http://localhost:3000) for the public landing page and [http://localhost:3000/admin](http://localhost:3000/admin) for the admin dashboard.
 
