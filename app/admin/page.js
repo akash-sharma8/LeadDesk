@@ -150,7 +150,7 @@ export default function AdminDashboard() {
             className={styles.backLink}
             style={{ background: 'rgba(239, 68, 68, 0.15)', borderColor: 'rgba(239, 68, 68, 0.3)', color: '#f87171', cursor: 'pointer' }}
           >
-            🔒 Sign Out
+             Sign Out
           </button>
         </div>
       </header>

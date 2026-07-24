@@ -62,7 +62,7 @@ export default function AdminLogin() {
   return (
     <div className={styles.wrapper}>
       <div className={styles.formCard} style={{ maxWidth: '420px', width: '100%' }}>
-        <h2 className={styles.formTitle}>Admin Login (NextAuth)</h2>
+        <h2 className={styles.formTitle}>Admin Login </h2>
         <p className={styles.formSubtitle}>Sign in to manage captured leads and pipelines.</p>
 
         {/* Credentials Notice Box for Evaluator */}
