@@ -1,4 +1,5 @@
 import './globals.css';
+import NextAuthProvider from '@/app/providers';
 
 export const metadata = {
   title: 'LeadDesk Mini - Capture & Convert High-Value Leads',
@@ -14,7 +15,9 @@ export default function RootLayout({ children }) {
         <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&display=swap" rel="stylesheet" />
       </head>
       <body>
-        {children}
+        <NextAuthProvider>
+          {children}
+        </NextAuthProvider>
       </body>
     </html>
   );

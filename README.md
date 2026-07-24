@@ -1,8 +1,8 @@
-# LeadDesk Mini - Task A & B Completed
+# LeadDesk Mini - Task A & B Completed (NextAuth.js Edition)
 
-A client-ready, secure, and modern full-stack lead-capture application featuring a public landing page, database-backed authentication, and a real-time admin management dashboard.
+A client-ready, secure, and modern full-stack lead-capture application featuring a public landing page, **NextAuth.js (v4)** database-backed authentication, and a real-time admin management dashboard.
 
-Built with **Next.js 14 (App Router)**, **MongoDB (Mongoose)**, **bcryptjs**, **jose JWT**, and styled with **Vanilla CSS** modules.
+Built with **Next.js 14 (App Router)**, **MongoDB (Mongoose)**, **NextAuth.js (`next-auth`)**, **bcryptjs**, and styled with **Vanilla CSS** modules.
 
 ---
 
@@ -16,31 +16,9 @@ When the app connects to the database for the first time, it automatically seeds
 
 ---
 
-## 🗄️ Data Model Architecture
+## 🔒 NextAuth.js Architecture
 
-The database consists of two Mongoose models:
-
-### 1. `Lead` Model ([models/Lead.js](file:///C:/Users/HP/todo/LeadDesk/models/Lead.js))
-Stores lead inquiries captured from the public landing page:
-- `name` (String, required, 2–100 chars): Full name of the client.
-- `email` (String, required, lowercase, regex validated): Email address.
-- `budgetRange` (String, required, Enum): One of `< $5k`, `$5k - $10k`, `$10k - $20k`, `$20k+`.
-- `message` (String, required, 10–2000 chars): Requirements text.
-- `status` (String, default: `New`, Enum): `New`, `Contacted`, or `Closed`.
-- `createdAt` / `updatedAt` (Timestamps).
-
-### 2. `User` Model ([models/User.js](file:///C:/Users/HP/todo/LeadDesk/models/User.js))
-Stores administrator credentials securely:
-- `name` (String, required): Admin's display name.
-- `email` (String, required, unique, lowercase): Admin's email address.
-- `password` (String, required): Hashed using `bcryptjs` (salt factor 10) in a Mongoose `pre('save')` hook. Includes an instance method `comparePassword(candidatePassword)`.
-- `role` (String, default: `admin`).
-
----
-
-## 🔒 Authentication & Security Architecture
-
-LeadDesk Mini uses a production-grade session strategy designed for Next.js App Router and Edge Middleware:
+Authentication is powered by **NextAuth.js** using a custom `CredentialsProvider` and JWT session strategy:
 
 ```
 [ Unauthenticated Request ] ---> [ Next.js Middleware (middleware.js) ]
@@ -48,10 +26,10 @@ LeadDesk Mini uses a production-grade session strategy designed for Next.js App 
                         +-----------------+-----------------+
                         |                                   |
                 Protected Route?                     Public Route? 
-            (/admin/*, GET /api/leads)               (/, POST /api/leads, /admin/login)
+            (/admin/*, GET /api/leads)            (/, POST /api/leads, /admin/login, /api/auth/*)
                         |                                   |
-           Has valid httpOnly JWT Cookie?                  ALLOW
-             (leaddesk_token via jose)
+           Has valid NextAuth Session Token?               ALLOW
+               (getToken via next-auth/jwt)
             /                         \
          YES                           NO
           |                             |
@@ -59,15 +37,23 @@ LeadDesk Mini uses a production-grade session strategy designed for Next.js App 
                             Reject API -> 401 Unauthorized
 ```
 
-### Security Highlights:
-1. **No Plaintext Passwords**: All passwords are salted and hashed using `bcryptjs`.
-2. **`httpOnly` Cookies**: JWT tokens are signed via `jose` and stored in `httpOnly`, `SameSite=Lax` cookies named `leaddesk_token`, preventing XSS token theft.
-3. **Edge Middleware Protection ([middleware.js](file:///C:/Users/HP/todo/LeadDesk/middleware.js))**:
-   - Intercepts requests to `/admin` and `/api/leads*`.
-   - Allows public lead submissions (`POST /api/leads`).
+### Highlights:
+1. **NextAuth Catch-All Route ([app/api/auth/[...nextauth]/route.js](file:///C:/Users/HP/todo/LeadDesk/app/api/auth/[...nextauth]/route.js))**:
+   - Implements `CredentialsProvider` with `authorize()` verifying `bcryptjs` hashed passwords in MongoDB.
+   - Session Strategy: `jwt` with 24-hour expiration.
+   - Custom Pages: `signIn: '/admin/login'`.
+   - Callbacks: passes `role` and `id` to the session user object.
+2. **Client SessionProvider ([app/providers.js](file:///C:/Users/HP/todo/LeadDesk/app/providers.js))**:
+   - Wraps the application root layout with `<SessionProvider>` from `next-auth/react`.
+3. **Client Hooks ([app/admin/login/page.js](file:///C:/Users/HP/todo/LeadDesk/app/admin/login/page.js) & [app/admin/page.js](file:///C:/Users/HP/todo/LeadDesk/app/admin/page.js))**:
+   - Login uses `signIn('credentials', { email, password, redirect: false })`.
+   - Admin panel displays active user email via `useSession()`.
+   - Logout uses `signOut({ callbackUrl: '/admin/login' })`.
+4. **NextAuth Edge Middleware ([middleware.js](file:///C:/Users/HP/todo/LeadDesk/middleware.js))**:
+   - Intercepts requests to `/admin` and `/api/leads*` using `getToken()` from `next-auth/jwt`.
+   - Allows public lead capture (`POST /api/leads`).
    - Redirects unauthenticated page views to `/admin/login`.
-   - Returns 401 Unauthorized for unauthenticated API access.
-4. **Session Control**: Logout endpoint (`/api/auth/logout`) immediately clears the `httpOnly` cookie.
+   - Rejects unauthenticated API calls with HTTP 401 Unauthorized.
 
 ---
 
@@ -99,11 +85,11 @@ LeadDesk Mini uses a production-grade session strategy designed for Next.js App 
 
 The repository includes three automated test scripts:
 
-1. **Authentication & Middleware Test**:
+1. **NextAuth.js Auth & Middleware Test**:
    ```bash
-   node verify_auth.js
+   node verify_nextauth.js
    ```
-   *Verifies auto-seeding, 401 unauthorized blocks on protected routes, bcrypt password rejection, valid JWT cookie issuing, cookie-authenticated queries, and logout clearing.*
+   *Verifies NextAuth CSRF token/cookie generation, 401 unauthorized blocks, invalid credential rejection, valid Credentials login issuing `next-auth.session-token`, protected data access, and `/api/auth/session` user profile retrieval.*
 
 2. **API & Validation Test**:
    ```bash
@@ -123,13 +109,14 @@ The repository includes three automated test scripts:
 
 ### Step 1: Set up MongoDB Atlas
 1. Create a free cluster at [MongoDB Atlas](https://www.mongodb.com/cloud/atlas).
-2. Create a Database User and set Network Access to `0.0.0.0/0` (allow Vercel serverless functions).
+2. Create a Database User and set Network Access to `0.0.0.0/0`.
 3. Copy your Connection String (e.g. `mongodb+srv://admin_user:password@cluster.mongodb.net/leaddesk_mini?retryWrites=true&w=majority`).
 
 ### Step 2: Deploy to Vercel
 1. Push this repository to GitHub.
 2. Import the repository in [Vercel](https://vercel.com).
-3. Add Environment Variable:
+3. Add Environment Variables:
    - `MONGODB_URI`: `<Your MongoDB Atlas Connection String>`
-   - `JWT_SECRET`: `<A Random Super Secret String>`
+   - `NEXTAUTH_SECRET`: `<A Random Super Secret String>`
+   - `NEXTAUTH_URL`: `https://<your-vercel-app-name>.vercel.app`
 4. Click **Deploy**.

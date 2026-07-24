@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
+import { signIn } from 'next-auth/react';
 import styles from '../../page.module.css';
 
 export default function AdminLogin() {
@@ -36,26 +37,23 @@ export default function AdminLogin() {
     setLoading(true);
 
     try {
-      const res = await fetch('/api/auth/login', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify(formData),
+      // Execute NextAuth Credentials SignIn
+      const result = await signIn('credentials', {
+        email: formData.email,
+        password: formData.password,
+        redirect: false,
       });
 
-      const data = await res.json();
-
-      if (!res.ok) {
-        setError(data.error || 'Invalid credentials');
+      if (result?.error) {
+        setError(result.error || 'Invalid email or password');
       } else {
         // Successful login, redirect to admin dashboard
         router.push('/admin');
         router.refresh();
       }
     } catch (err) {
-      console.error('Login error:', err);
-      setError('Failed to connect to server. Please try again.');
+      console.error('NextAuth login error:', err);
+      setError('Failed to connect to authentication server. Please try again.');
     } finally {
       setLoading(false);
     }
@@ -64,7 +62,7 @@ export default function AdminLogin() {
   return (
     <div className={styles.wrapper}>
       <div className={styles.formCard} style={{ maxWidth: '420px', width: '100%' }}>
-        <h2 className={styles.formTitle}>Admin Login</h2>
+        <h2 className={styles.formTitle}>Admin Login (NextAuth)</h2>
         <p className={styles.formSubtitle}>Sign in to manage captured leads and pipelines.</p>
 
         {/* Credentials Notice Box for Evaluator */}

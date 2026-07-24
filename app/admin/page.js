@@ -3,29 +3,17 @@
 import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
+import { useSession, signOut } from 'next-auth/react';
 import styles from '../admin.module.css';
 
 export default function AdminDashboard() {
   const router = useRouter();
+  const { data: session, status: sessionStatus } = useSession();
   const [leads, setLeads] = useState([]);
-  const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState('');
   const [error, setError] = useState('');
   const [updatingId, setUpdatingId] = useState(null);
-
-  // Fetch current logged-in user profile
-  const fetchUserProfile = async () => {
-    try {
-      const res = await fetch('/api/auth/me');
-      if (res.ok) {
-        const data = await res.json();
-        setUser(data.user);
-      }
-    } catch (err) {
-      console.error('Failed to fetch user profile:', err);
-    }
-  };
 
   // Fetch leads from database
   const fetchLeads = async (query = '') => {
@@ -54,7 +42,6 @@ export default function AdminDashboard() {
 
   // Fetch data on mount
   useEffect(() => {
-    fetchUserProfile();
     fetchLeads();
   }, []);
 
@@ -101,15 +88,9 @@ export default function AdminDashboard() {
     }
   };
 
-  // Handle Logout
-  const handleLogout = async () => {
-    try {
-      await fetch('/api/auth/logout', { method: 'POST' });
-      router.push('/admin/login');
-      router.refresh();
-    } catch (err) {
-      console.error('Logout error:', err);
-    }
+  // Handle Logout via NextAuth
+  const handleLogout = () => {
+    signOut({ callbackUrl: '/admin/login' });
   };
 
   // Format date helper
@@ -153,7 +134,11 @@ export default function AdminDashboard() {
           <h1>LeadDesk Admin</h1>
           <p>
             Track, manage, and toggle status of captured inquiries
-            {user && <span style={{ color: '#a5b4fc', marginLeft: '12px' }}>• Authenticated as <strong>{user.email}</strong></span>}
+            {session?.user?.email && (
+              <span style={{ color: '#a5b4fc', marginLeft: '12px' }}>
+                • NextAuth Session: <strong>{session.user.email}</strong>
+              </span>
+            )}
           </p>
         </div>
         <div style={{ display: 'flex', gap: '12px', alignItems: 'center' }}>
